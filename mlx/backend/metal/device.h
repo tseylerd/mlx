@@ -128,6 +128,8 @@ struct DeviceStream {
       buffer->release();
     }
   };
+  std::shared_ptr<std::string> error_;
+  std::mutex error_mtx_;
   MTL::CommandQueue* queue;
   // A map of prior command encoder outputs to their corresponding fence
   std::unordered_map<const void*, std::shared_ptr<Fence>> outputs;
@@ -174,6 +176,9 @@ class MLX_API Device {
   void commit_command_buffer(int index);
   CommandEncoder& get_command_encoder(int index);
   void end_encoding(int index);
+
+  void set_stream_error(int index, const std::string& msg);
+  std::shared_ptr<std::string> get_and_clear_stream_error(int index);
 
   MTL::Library* get_library(
       const std::string& name,

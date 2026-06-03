@@ -422,6 +422,22 @@ void Device::commit_command_buffer(int index) {
   stream.buffer_sizes = 0;
 }
 
+void Device::set_stream_error(int index, const std::string& msg) {
+  auto& stream = get_stream_(index);
+  std::lock_guard<std::mutex> lk(stream.error_mtx_);
+  if (!stream.error_) {
+    stream.error_ = std::make_shared<std::string>(msg);
+  }
+}
+
+std::shared_ptr<std::string> Device::get_and_clear_stream_error(int index) {
+  auto& stream = get_stream_(index);
+  std::lock_guard<std::mutex> lk(stream.error_mtx_);
+  auto error = std::move(stream.error_);
+  stream.error_ = nullptr;
+  return error;
+}
+
 void Device::add_temporary(array arr, int index) {
   get_stream_(index).temporaries.push_back(std::move(arr));
 }

@@ -15,12 +15,12 @@ void new_stream(Stream stream) {
   }
 }
 
-inline void check_error(MTL::CommandBuffer* cbuf) {
+inline void check_error(metal::Device& d, int idx, MTL::CommandBuffer* cbuf) {
   if (cbuf->status() == MTL::CommandBufferStatusError) {
     std::ostringstream msg;
     msg << "[METAL] Command buffer execution failed: "
         << cbuf->error()->localizedDescription()->utf8String();
-    throw std::runtime_error(msg.str());
+    d.set_stream_error(idx, msg.str());
   }
 }
 
@@ -58,16 +58,16 @@ void eval(array& arr) {
     d.end_encoding(s.index);
     scheduler::notify_new_task(s);
     command_buffer->addCompletedHandler(
-        [s, buffers = std::move(buffers)](MTL::CommandBuffer* cbuf) {
+        [s, &d, buffers = std::move(buffers)](MTL::CommandBuffer* cbuf) {
           scheduler::notify_task_completion(s);
-          check_error(cbuf);
+          check_error(d, s.index, cbuf);
         });
     d.commit_command_buffer(s.index);
     d.get_command_buffer(s.index);
   } else {
     command_buffer->addCompletedHandler(
-        [buffers = std::move(buffers)](MTL::CommandBuffer* cbuf) {
-          check_error(cbuf);
+        [s, &d, buffers = std::move(buffers)](MTL::CommandBuffer* cbuf) {
+          check_error(d, s.index, cbuf);
         });
   }
 }
@@ -77,7 +77,8 @@ void finalize(Stream s) {
   auto& d = metal::device(s.device);
   auto cb = d.get_command_buffer(s.index);
   d.end_encoding(s.index);
-  cb->addCompletedHandler([](MTL::CommandBuffer* cbuf) { check_error(cbuf); });
+  cb->addCompletedHandler(
+      [s, &d](MTL::CommandBuffer* cbuf) { check_error(d, s.index, cbuf); });
   d.commit_command_buffer(s.index);
   d.get_command_buffer(s.index);
 }
@@ -90,7 +91,10 @@ void synchronize(Stream s) {
   d.end_encoding(s.index);
   d.commit_command_buffer(s.index);
   cb->waitUntilCompleted();
-  check_error(cb);
+  if (auto error = d.get_and_clear_stream_error(s.index)) {
+    cb->release();
+    throw std::runtime_error(*error);
+  }
   cb->release();
 }
 
