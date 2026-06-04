@@ -509,16 +509,12 @@ void Device::wait_event(
 void Device::synchronize(int index) {
   auto pool = new_scoped_memory_pool();
   auto& stream = get_stream_(index);
-  auto* cbuf = stream.buffer;
-  if (cbuf) {
-    cbuf->retain();
-  }
+  auto cb = get_command_buffer(index);
+  cb->retain();
   end_encoding(index);
   commit_command_buffer(index);
-  if (cbuf) {
-    cbuf->waitUntilCompleted();
-    cbuf->release();
-  }
+  cb->waitUntilCompleted();
+  cb->release();
 
   if (stream.error) {
     auto error = std::move(stream.error);

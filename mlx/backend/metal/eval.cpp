@@ -61,6 +61,7 @@ void eval(array& arr) {
 void finalize(Stream s) {
   auto pool = metal::new_scoped_memory_pool();
   auto& d = metal::device(s.device);
+  auto cb = d.get_command_buffer(s.index);
   d.end_encoding(s.index);
   d.commit_command_buffer(s.index);
   d.get_command_buffer(s.index);
